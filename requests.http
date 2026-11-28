@@ -1,0 +1,670 @@
+@host = http://localhost:3000
+@unknownId = b1c2d3e4-0000-4000-8000-123456789abc
+@adminEmail = admin@kino.local
+@adminPassword = KinoAdmin-2031
+@password = kino-pass-2031
+
+### auth · реєстрація Олени → 201
+# @name olena
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "olena{{$randomInt 1000 999999}}@kino.local",
+  "password": "{{password}}"
+}
+
+### auth · реєстрація Тараса → 201
+# @name taras
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "taras{{$randomInt 1000 999999}}@kino.local",
+  "password": "{{password}}"
+}
+
+### auth · пошта без @ → 400
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "olena.kino.local",
+  "password": "{{password}}"
+}
+
+### auth · пароль із 4 символів → 400
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "short@kino.local",
+  "password": "1234"
+}
+
+### auth · пошта вже зайнята → 409
+POST {{host}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{olena.response.body.email}}",
+  "password": "{{password}}"
+}
+
+### auth · вхід адміністратора → 200
+# @name adminLogin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+### auth · вхід Олени → 200
+# @name olenaLogin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{olena.response.body.email}}",
+  "password": "{{password}}"
+}
+
+### auth · вхід Тараса → 200
+# @name tarasLogin
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{taras.response.body.email}}",
+  "password": "{{password}}"
+}
+
+### auth · неправильний пароль → 401
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{olena.response.body.email}}",
+  "password": "wrong-password"
+}
+
+### auth · невідома пошта → 401
+POST {{host}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody@kino.local",
+  "password": "{{password}}"
+}
+
+### films · створити «Interstellar» → 201
+# @name interstellar
+POST {{host}}/films
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Interstellar",
+  "durationMinutes": 169,
+  "releaseYear": 2014
+}
+
+### films · створити «Arrival» → 201
+# @name arrival
+POST {{host}}/films
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Arrival",
+  "durationMinutes": 116,
+  "releaseYear": 2016
+}
+
+### films · без токена → 401
+POST {{host}}/films
+Content-Type: application/json
+
+{
+  "title": "Interstellar",
+  "durationMinutes": 169,
+  "releaseYear": 2014
+}
+
+### films · роль user → 403
+POST {{host}}/films
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Interstellar",
+  "durationMinutes": 169,
+  "releaseYear": 2014
+}
+
+### films · немає durationMinutes → 400
+POST {{host}}/films
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Tenet",
+  "releaseYear": 2020
+}
+
+### films · durationMinutes рядком → 400
+POST {{host}}/films
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Tenet",
+  "durationMinutes": "two hours",
+  "releaseYear": 2020
+}
+
+### films · список → 200
+GET {{host}}/films
+
+### films · один фільм → 200
+GET {{host}}/films/{{interstellar.response.body.id}}
+
+### films · невідомий id → 404
+GET {{host}}/films/{{unknownId}}
+
+### films · id не UUID → 400
+GET {{host}}/films/42
+
+### films · перейменувати → 200
+PATCH {{host}}/films/{{interstellar.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Interstellar (IMAX)"
+}
+
+### films · змінити роллю user → 403
+PATCH {{host}}/films/{{interstellar.response.body.id}}
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Hacked"
+}
+
+### films · releaseYear рядком → 400
+PATCH {{host}}/films/{{interstellar.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "releaseYear": "last year"
+}
+
+### films · змінити невідомий → 404
+PATCH {{host}}/films/{{unknownId}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "title": "Ghost"
+}
+
+### films · видалити «Arrival» → 204
+DELETE {{host}}/films/{{arrival.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### films · видалити невідомий → 404
+DELETE {{host}}/films/{{unknownId}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### halls · Червоний зал 4×6 → 201
+# @name redHall
+POST {{host}}/halls
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Red hall",
+  "rows": 4,
+  "seatsPerRow": 6
+}
+
+### halls · Синій зал 2×3 → 201
+# @name blueHall
+POST {{host}}/halls
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Blue hall",
+  "rows": 2,
+  "seatsPerRow": 3
+}
+
+### halls · без токена → 401
+POST {{host}}/halls
+Content-Type: application/json
+
+{
+  "name": "Green hall",
+  "rows": 2,
+  "seatsPerRow": 2
+}
+
+### halls · роль user → 403
+POST {{host}}/halls
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Green hall",
+  "rows": 2,
+  "seatsPerRow": 2
+}
+
+### halls · немає rows → 400
+POST {{host}}/halls
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Green hall",
+  "seatsPerRow": 5
+}
+
+### halls · rows рядком → 400
+POST {{host}}/halls
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Green hall",
+  "rows": "four",
+  "seatsPerRow": 5
+}
+
+### halls · дробова кількість місць → 400
+POST {{host}}/halls
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Green hall",
+  "rows": 3,
+  "seatsPerRow": 4.5
+}
+
+### halls · назва вже є → 409
+POST {{host}}/halls
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Red hall",
+  "rows": 1,
+  "seatsPerRow": 1
+}
+
+### halls · список → 200
+GET {{host}}/halls
+
+### halls · зал із 24 місцями → 200
+GET {{host}}/halls/{{redHall.response.body.id}}
+
+### halls · невідомий id → 404
+GET {{host}}/halls/{{unknownId}}
+
+### halls · видалити Синій зал → 204
+DELETE {{host}}/halls/{{blueHall.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### halls · видалити невідомий → 404
+DELETE {{host}}/halls/{{unknownId}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### showings · вечірній сеанс → 201
+# @name evening
+POST {{host}}/showings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "2031-03-14T19:00:00Z",
+  "price": 9900
+}
+
+### showings · ранковий сеанс того ж дня → 201
+# @name morning
+POST {{host}}/showings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "2031-03-14T09:30:00Z",
+  "price": 7500
+}
+
+### showings · без токена → 401
+POST {{host}}/showings
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "2031-03-15T19:00:00Z",
+  "price": 9900
+}
+
+### showings · роль user → 403
+POST {{host}}/showings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "2031-03-15T19:00:00Z",
+  "price": 9900
+}
+
+### showings · невідомий фільм → 400
+POST {{host}}/showings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{unknownId}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "2031-03-15T19:00:00Z",
+  "price": 9900
+}
+
+### showings · невідомий зал → 400
+POST {{host}}/showings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{unknownId}}",
+  "startsAt": "2031-03-15T19:00:00Z",
+  "price": 9900
+}
+
+### showings · startsAt не дата → 400
+POST {{host}}/showings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "next friday",
+  "price": 9900
+}
+
+### showings · startsAt у минулому → 400
+POST {{host}}/showings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "1999-12-31T23:00:00Z",
+  "price": 9900
+}
+
+### showings · ціна 0 → 400
+POST {{host}}/showings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "filmId": "{{interstellar.response.body.id}}",
+  "hallId": "{{redHall.response.body.id}}",
+  "startsAt": "2031-03-15T19:00:00Z",
+  "price": 0
+}
+
+### showings · перша сторінка за замовчуванням → 200
+GET {{host}}/showings
+
+### showings · по одному, друга сторінка → 200
+GET {{host}}/showings?limit=1&page=2
+
+### showings · від найпізнішого → 200
+GET {{host}}/showings?sort=desc
+
+### showings · фільм і день → 200
+GET {{host}}/showings?filmId={{interstellar.response.body.id}}&date=2031-03-14
+
+### showings · день без сеансів → 200
+GET {{host}}/showings?date=2031-03-20
+
+### showings · дата не YYYY-MM-DD → 400
+GET {{host}}/showings?date=14.03.2031
+
+### showings · page дробове → 400
+GET {{host}}/showings?page=1.5
+
+### showings · page 0 → 400
+GET {{host}}/showings?page=0
+
+### showings · limit 500 → 400
+GET {{host}}/showings?limit=500
+
+### showings · limit словом → 400
+GET {{host}}/showings?limit=ten
+
+### showings · sort невідомий → 400
+GET {{host}}/showings?sort=newest
+
+### showings · filmId не UUID → 400
+GET {{host}}/showings?filmId=abc
+
+### showings · один сеанс → 200
+GET {{host}}/showings/{{evening.response.body.id}}
+
+### showings · невідомий сеанс → 404
+GET {{host}}/showings/{{unknownId}}
+
+### showings · місця, усі вільні → 200
+GET {{host}}/showings/{{evening.response.body.id}}/seats
+
+### showings · місця невідомого сеансу → 404
+GET {{host}}/showings/{{unknownId}}/seats
+
+### films · видалити фільм із сеансами → 409
+DELETE {{host}}/films/{{interstellar.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### halls · видалити зал із сеансами → 409
+DELETE {{host}}/halls/{{redHall.response.body.id}}
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### bookings · місця 2:2 і 2:3 → 201
+# @name booking
+POST {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": [
+    { "row": 2, "seat": 2 },
+    { "row": 2, "seat": 3 }
+  ]
+}
+
+### bookings · без токена → 401
+POST {{host}}/showings/{{evening.response.body.id}}/bookings
+Content-Type: application/json
+
+{
+  "seats": [
+    { "row": 1, "seat": 1 }
+  ]
+}
+
+### bookings · невідомий сеанс → 404
+POST {{host}}/showings/{{unknownId}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": [
+    { "row": 1, "seat": 1 }
+  ]
+}
+
+### bookings · порожній список місць → 400
+POST {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": []
+}
+
+### bookings · одне місце двічі → 400
+POST {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": [
+    { "row": 3, "seat": 1 },
+    { "row": 3, "seat": 1 }
+  ]
+}
+
+### bookings · ряду 9 немає → 400
+POST {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": [
+    { "row": 9, "seat": 1 }
+  ]
+}
+
+### bookings · 2:3 уже зайняте, 4:4 теж не бронюється → 409
+POST {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": [
+    { "row": 4, "seat": 4 },
+    { "row": 2, "seat": 3 }
+  ]
+}
+
+### bookings · схема місць, зайняті 2:2 і 2:3 → 200
+GET {{host}}/showings/{{evening.response.body.id}}/seats
+
+### bookings · мої бронювання → 200
+GET {{host}}/bookings/my
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+
+### bookings · усі (адмін) → 200
+GET {{host}}/bookings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### bookings · усі роллю user → 403
+GET {{host}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+
+### bookings · сеансу роллю user → 403
+GET {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+
+### bookings · сеансу (адмін) → 200
+GET {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{adminLogin.response.body.accessToken}}
+
+### bookings · скасувати чуже → 403
+DELETE {{host}}/bookings/{{booking.response.body.id}}
+Authorization: Bearer {{tarasLogin.response.body.accessToken}}
+
+### bookings · скасувати своє → 204
+DELETE {{host}}/bookings/{{booking.response.body.id}}
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+
+### bookings · скасувати вдруге → 404
+DELETE {{host}}/bookings/{{booking.response.body.id}}
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+
+### bookings · місця знову вільні → 200
+GET {{host}}/showings/{{evening.response.body.id}}/seats
+
+### bookings · ті самі місця ще раз → 201
+POST {{host}}/showings/{{evening.response.body.id}}/bookings
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "seats": [
+    { "row": 2, "seat": 2 },
+    { "row": 2, "seat": 3 }
+  ]
+}
+
+### auth · новий набір токенів → 200
+# @name rotated
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{olenaLogin.response.body.refreshToken}}"
+}
+
+### auth · старий refresh вдруге → 401
+POST {{host}}/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{olenaLogin.response.body.refreshToken}}"
+}
+
+### auth · хто я → 200
+GET {{host}}/auth/me
+Authorization: Bearer {{olenaLogin.response.body.accessToken}}
+
+### auth · хто я без токена → 401
+GET {{host}}/auth/me
+
+### auth · вийти, відкликати refresh → 204
+POST {{host}}/auth/logout
+Authorization: Bearer {{rotated.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{rotated.response.body.refreshToken}}"
+}
+
+### auth · вийти з чужим refresh → 404
+POST {{host}}/auth/logout
+Authorization: Bearer {{tarasLogin.response.body.accessToken}}
+Content-Type: application/json
+
+{
+  "refreshToken": "{{tarasLogin.response.body.refreshToken}}x"
+}
+
+### auth · вийти без токена → 401
+POST {{host}}/auth/logout
+Content-Type: application/json
+
+{
+  "refreshToken": "{{tarasLogin.response.body.refreshToken}}"
+}
